@@ -474,6 +474,58 @@ describe('app', function(){
           })
         })
       })
+
+      it('should key cached views by root and look up again without view cache', function(done){
+        var app = createApp();
+        var BaseView = app.get('view');
+        var roots = [
+          path.join(__dirname, 'fixtures', 'local_layout'),
+          path.join(__dirname, 'fixtures', 'default_layout')
+        ];
+        var count = 0;
+
+        function View(name, options){
+          BaseView.call(this, name, options);
+          count++;
+        }
+
+        View.prototype = Object.create(BaseView.prototype);
+        View.prototype.constructor = View;
+
+        app.set('view', View);
+        app.enable('view cache');
+        app.locals.user = { name: 'tobi' };
+
+        app.render('user.tmpl', { root: roots[0] }, function(err, str){
+          if (err) return done(err);
+          assert.strictEqual(str, '<span>tobi</span>')
+
+          app.render('user.tmpl', { root: roots[1] }, function(err2, str2){
+            if (err2) return done(err2);
+            assert.strictEqual(str2, '<p>tobi</p>')
+
+            app.render('user.tmpl', { root: roots[0] }, function(err3, str3){
+              if (err3) return done(err3);
+              assert.strictEqual(str3, '<span>tobi</span>')
+              assert.strictEqual(count, 2)
+
+              app.disable('view cache');
+
+              app.render('user.tmpl', { root: roots[0] }, function(err4, str4){
+                if (err4) return done(err4);
+                assert.strictEqual(str4, '<span>tobi</span>')
+
+                app.render('user.tmpl', { root: roots[1] }, function(err5, str5){
+                  if (err5) return done(err5);
+                  assert.strictEqual(str5, '<p>tobi</p>')
+                  assert.strictEqual(count, 4)
+                  done()
+                })
+              })
+            })
+          })
+        })
+      })
     })
   })
 
