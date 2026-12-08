@@ -50,6 +50,39 @@ describe('config', function () {
         app.set('etag', fn)
         assert.equal(app.get('etag fn'), fn)
       })
+
+      it('should re-derive "etag fn" when changed', function(){
+        var app = express()
+        app.set('etag', 'weak')
+        var weakFn = app.get('etag fn')
+        app.set('etag', 'strong')
+        var strongFn = app.get('etag fn')
+        assert.notEqual(strongFn, weakFn)
+        assert.equal(app.get('etag fn'), strongFn)
+      })
+
+      it('should re-derive "etag fn" when the raw setting drifts', function(){
+        var app = express()
+        var weakFn = app.get('etag fn')
+        app.settings.etag = 'strong'
+        var strongFn = app.get('etag fn')
+        assert.notEqual(strongFn, weakFn)
+        assert.equal(app.get('etag fn'), strongFn)
+      })
+    })
+
+    describe('"query parser"', function(){
+      it('should re-derive "query parser fn" when changed', function(){
+        var app = express()
+        app.set('query parser', 'simple')
+        var simpleFn = app.get('query parser fn')
+        app.set('query parser', 'extended')
+        var extendedFn = app.get('query parser fn')
+        assert.notEqual(extendedFn, simpleFn)
+        assert.deepEqual(extendedFn('a[b]=c'), { a: { b: 'c' } })
+        app.set('query parser', 'simple')
+        assert.equal(app.get('query parser fn'), simpleFn)
+      })
     })
 
     describe('"trust proxy"', function(){
@@ -134,6 +167,35 @@ describe('config', function () {
         app.use(blog);
 
         assert.equal(app.get('trust proxy'), fn1);
+        assert.equal(app.get('trust proxy fn'), fn1);
+        assert.equal(blog.get('trust proxy'), fn2);
+        assert.equal(blog.get('trust proxy fn'), fn2);
+      })
+
+      it('should inherit "trust proxy" changes made after mount', function () {
+        var app = express();
+        var blog = express();
+
+        app.use(blog);
+
+        function fn() { return true }
+        app.set('trust proxy', fn);
+
+        assert.equal(blog.get('trust proxy'), fn);
+        assert.equal(blog.get('trust proxy fn'), fn);
+      })
+
+      it('should prefer child "trust proxy" set after mount', function () {
+        var app = express();
+        var blog = express();
+
+        function fn1() { return false }
+        function fn2() { return true }
+
+        app.set('trust proxy', fn1);
+        app.use(blog);
+        blog.set('trust proxy', fn2);
+
         assert.equal(app.get('trust proxy fn'), fn1);
         assert.equal(blog.get('trust proxy'), fn2);
         assert.equal(blog.get('trust proxy fn'), fn2);
